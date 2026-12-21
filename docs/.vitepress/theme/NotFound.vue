@@ -37,7 +37,7 @@ function goBack() {
       <a class="action-btn" :href="withBase('/')">回到首页</a>
       <a
         class="action-btn"
-        href="https://github.com/Yubaozhi/xjtlu-handbook"
+        href="https://github.com/Yubaozhi/xjtlu-handbook-page"
         target="_blank"
         rel="noreferrer"
       >

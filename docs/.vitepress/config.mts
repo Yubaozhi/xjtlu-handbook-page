@@ -41,7 +41,7 @@ export default defineConfig({
     // https://vitepress.dev/reference/default-theme-config
     nav: [
       { text: '首页', link: '/' },
-      { text: '目录', link: '/catalog' }
+      { text: '目录', link: '/catalog.html' }
     ],
     sidebar: generateSidebar(docsDir),
 
@@ -55,7 +55,7 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/Yubaozhi/xjtlu-handbook' }
+      { icon: 'github', link: 'https://github.com/Yubaozhi/xjtlu-handbook-page' }
     ],
 
     footer: {
