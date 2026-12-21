@@ -70,6 +70,7 @@ function isPublishedMarkdown(filePath) {
 }
 
 function isProtectedPath(relPosix) {
+  if (relPosix === 'catalog.md') return true
   const topSegment = relPosix.split('/')[0]
   return ALWAYS_PROTECTED_DIRS.has(topSegment)
 }
@@ -83,6 +84,7 @@ function collectSourceFiles(rootDir, currentDir = rootDir, result = { files: new
     if (entry.isDirectory()) {
       collectSourceFiles(rootDir, fullPath, result)
     } else if (entry.isFile()) {
+      if (relPosix === 'catalog.md') continue
       if (entry.name.endsWith('.md') && !isPublishedMarkdown(fullPath)) {
         result.skippedDrafts.push(relPosix)
         continue

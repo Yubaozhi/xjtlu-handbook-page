@@ -116,6 +116,7 @@ function scanDirectory(docsDir: string, currentDir: string, isRoot: boolean): De
 
     if (entry.isFile() && entry.name.endsWith('.md')) {
       if (entry.name.toLowerCase() === 'index.md') continue
+      if (isRoot && entry.name.toLowerCase() === 'catalog.md') continue
 
       const fallbackTitle = entry.name.slice(0, -3)
       const meta = parseFrontmatterMeta(fullPath)

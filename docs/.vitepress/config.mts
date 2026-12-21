@@ -9,7 +9,7 @@ const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: "XJTLU-handbook",
-  description: "A handbook for XJTLUers by two XJTLU students.",
+  description: "A handbook for XJTLUers.",
   ignoreDeadLinks: true,
   markdown: {
     config(md) {
@@ -19,9 +19,9 @@ export default defineConfig({
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: '首页', link: '/' }
+      { text: '首页', link: '/' },
+      { text: '目录', link: '/catalog' }
     ],
-
     sidebar: generateSidebar(docsDir),
 
     search: {
@@ -33,8 +33,8 @@ export default defineConfig({
     ],
 
     footer: {
-      message: '采用 CC BY-SA 4.0 国际许可协议发布',
-      copyright: 'Copyright © XJTLU-handbook Contributors'
+      message: '采用 <a href="https://creativecommons.org/licenses/by-sa/4.0/legalcode.zh-hans" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 许可协议发布',
+      copyright: 'Copyright © Yubaozhi'
     }
   }
 })
