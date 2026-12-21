@@ -6,13 +6,14 @@ const IGNORED_DIRS = new Set(['.vitepress', 'public', 'node_modules', '.git', '.
 const PAGE_EXT_RE = /\.(md|html?)$/i
 const HAS_EXT_RE = /\/[^/]+\.[a-z0-9]{1,8}$/i
 
-function isUnpublishedMarkdown(filePath: string): boolean {
+export function isUnpublishedMarkdown(filePath: string): boolean {
   try {
     const content = fs.readFileSync(filePath, 'utf-8')
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
     if (!match) return true
     const frontmatter = match[1]
-    return !/^\s*draft\s*:\s*["']?false["']?\s*$/im.test(frontmatter)
+    if (/^\s*draft\s*:\s*["']?true["']?\s*$/im.test(frontmatter)) return true
+    return !/^\s*publish\s*:\s*["']?true["']?\s*$/im.test(frontmatter)
   } catch {
     return true
   }

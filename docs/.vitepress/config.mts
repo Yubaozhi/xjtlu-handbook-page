@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { getDraftExcludes, redlinkPlugin } from './redlink.mts'
+import { generateSidebar } from './sidebar.mts'
 
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -19,22 +20,22 @@ export default defineConfig({
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Examples', link: '/markdown-examples' }
+      { text: '首页', link: '/' }
     ],
 
-    sidebar: [
-      {
-        text: 'Examples',
-        items: [
-          { text: 'Markdown Examples', link: '/markdown-examples' },
-          { text: 'Runtime API Examples', link: '/api-examples' }
-        ]
-      }
-    ],
+    sidebar: generateSidebar(docsDir),
+
+    search: {
+      provider: 'local'
+    },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/vuejs/vitepress' }
-    ]
+      { icon: 'github', link: 'https://github.com/Yubaozhi/xjtlu-handbook' }
+    ],
+
+    footer: {
+      message: '采用 CC BY-SA 4.0 国际许可协议发布',
+      copyright: 'Copyright © XJTLU-handbook Contributors'
+    }
   }
 })

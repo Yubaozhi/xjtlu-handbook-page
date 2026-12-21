@@ -62,7 +62,8 @@ function isPublishedMarkdown(filePath) {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
     if (!match) return false
     const frontmatter = match[1]
-    return /^\s*draft\s*:\s*["']?false["']?\s*$/im.test(frontmatter)
+    if (/^\s*draft\s*:\s*["']?true["']?\s*$/im.test(frontmatter)) return false
+    return /^\s*publish\s*:\s*["']?true["']?\s*$/im.test(frontmatter)
   } catch {
     return false
   }
@@ -139,7 +140,7 @@ function buildMarkdownSummary({ contentRoot, targetDir, dryRun, added, updated, 
     `| Updated | ${updated.length} |`,
     `| Deleted | ${deleted.length} |`,
     `| Unchanged | ${unchanged.length} |`,
-    `| Skipped (Not Marked \`draft: false\`) | ${skippedDrafts.length} |`,
+    `| Skipped (Draft or Missing \`publish: true\`) | ${skippedDrafts.length} |`,
     '',
   ]
 
@@ -155,7 +156,7 @@ function buildMarkdownSummary({ contentRoot, targetDir, dryRun, added, updated, 
   appendList('Added', added)
   appendList('Updated', updated)
   appendList('Deleted', deleted)
-  appendList('Skipped (Not Marked `draft: false`)', skippedDrafts)
+  appendList('Skipped (Draft or Missing `publish: true`)', skippedDrafts)
 
   return lines.join('\n')
 }
