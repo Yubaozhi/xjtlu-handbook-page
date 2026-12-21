@@ -105,4 +105,4 @@ jobs:
           TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
           TENCENTCLOUD_SECRETID: ${{ secrets.TENCENT_SECRET_ID }}
           TENCENTCLOUD_SECRETKEY: ${{ secrets.TENCENT_SECRET_KEY }}
-        run: tcb hosting deploy docs/.vitepress/dist / -e "$TCB_ENV_ID" --verify
+        run: tcb hosting deploy docs/.vitepress/dist -e "$TCB_ENV_ID" --verify
