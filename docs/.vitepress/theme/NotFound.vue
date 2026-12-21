@@ -24,11 +24,11 @@ function goBack() {
 
 <template>
   <div class="redlink-not-found">
-    <p class="code">尚未发布</p>
-    <h1 class="title">该词条仍在编写中</h1>
+    <p class="code">词条不存在</p>
+    <h1 class="title">该词条不存在或没有发布</h1>
     <div class="divider" />
     <p class="quote">
-      你访问的页面 <code>{{ decodedPath }}</code> 目前还没有正式发布，或尚未从知识库同步到站点。
+      你访问的页面为 <code>{{ decodedPath }}</code> 。
     </p>
     <div class="actions">
       <button type="button" class="action-btn primary" @click="goBack">
@@ -41,10 +41,10 @@ function goBack() {
         target="_blank"
         rel="noreferrer"
       >
-        去 GitHub 参与编写
+        帮助我们改进此问题
       </a>
     </div>
-  </div>
+  </div>  
 </template>
 
 <style scoped>
