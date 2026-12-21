@@ -1,0 +1,20 @@
+/* 维基百科风格红链：未发布或草稿中的站内页面 */
+.vp-doc a.redlink {
+  color: #ba0000;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-underline-offset: 3px;
+}
+
+.vp-doc a.redlink:hover {
+  color: #8b0000;
+  text-decoration-style: solid;
+}
+
+.dark .vp-doc a.redlink {
+  color: #ff7b72;
+}
+
+.dark .vp-doc a.redlink:hover {
+  color: #ffa198;
+}
