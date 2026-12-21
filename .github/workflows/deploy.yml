@@ -29,9 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Not needed if lastUpdated is not enabled
+        env:
+          GIT_DEFAULT_HASH: sha256
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
