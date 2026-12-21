@@ -1,0 +1,164 @@
+name: Backport Page changes to Obsidian Vault
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: 'Commit SHA in xjtlu-handbook-page to backport (defaults to HEAD)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backport-to-vault
+  cancel-in-progress: false
+
+jobs:
+  backport:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout site repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Check loop prevention and collect changed docs files
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          INPUT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          TARGET_SHA="${INPUT_SHA:-$AFTER_SHA}"
+          if [ -z "$TARGET_SHA" ]; then
+            TARGET_SHA=$(git rev-parse HEAD)
+          fi
+
+          SHORT_SHA=$(git rev-parse --short "$TARGET_SHA")
+          COMMIT_MSG=$(git log -1 --pretty=%B "$TARGET_SHA")
+          COMMIT_SUBJECT=$(git log -1 --pretty=%s "$TARGET_SHA")
+
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "subject=${COMMIT_SUBJECT}" >> "$GITHUB_OUTPUT"
+
+          # Skip commits originating from Vault -> Page sync to prevent loops
+          if echo "$COMMIT_MSG" | grep -qiE 'chore\(content\): sync from vault|sync/vault'; then
+            echo "Commit ${SHORT_SHA} originated from Vault sync; skipping backport."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "$ZERO_SHA" ]; then
+            git -c core.quotepath=false diff --name-only --diff-filter=AMR "$BEFORE_SHA" "$TARGET_SHA" -- docs > /tmp/backport-files.txt
+          else
+            git -c core.quotepath=false diff-tree --no-commit-id --name-only -r --diff-filter=AMR "$TARGET_SHA" -- docs > /tmp/backport-files.txt
+          fi
+
+          if [ ! -s /tmp/backport-files.txt ]; then
+            echo "No added/modified/renamed files under docs/; skipping backport."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Changed files to evaluate:"
+          cat /tmp/backport-files.txt
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify VAULT_WRITE_TOKEN is configured
+        if: steps.check.outputs.should_run == 'true'
+        env:
+          VAULT_WRITE_TOKEN: ${{ secrets.VAULT_WRITE_TOKEN }}
+        run: |
+          if [ -z "$VAULT_WRITE_TOKEN" ]; then
+            echo "::error::Missing repository secret VAULT_WRITE_TOKEN. Create a Fine-grained PAT with Contents (Read and write) and Pull requests (Read and write) on Yubaozhi/xjtlu-handbook, and add it to xjtlu-handbook-page Secrets."
+            exit 1
+          fi
+
+      - name: Checkout Obsidian Vault repository
+        if: steps.check.outputs.should_run == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: Yubaozhi/xjtlu-handbook
+          ref: main
+          path: .vault-tmp
+          token: ${{ secrets.VAULT_WRITE_TOKEN }}
+          fetch-depth: 0
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Setup Node
+        if: steps.check.outputs.should_run == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Apply incremental backport to Vault
+        if: steps.check.outputs.should_run == 'true'
+        run: |
+          node scripts/backport-to-vault.mjs \
+            --files /tmp/backport-files.txt \
+            --docs-dir docs \
+            --vault-dir .vault-tmp \
+            --summary /tmp/backport-report.md
+          cat /tmp/backport-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit and push backport to Vault (PR fallback on conflict)
+        if: steps.check.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_WRITE_TOKEN }}
+          GIT_DEFAULT_HASH: sha256
+          PAGE_SHORT_SHA: ${{ steps.check.outputs.short_sha }}
+          PAGE_SUBJECT: ${{ steps.check.outputs.subject }}
+        run: |
+          if [ -z "$(git -C .vault-tmp status --porcelain)" ]; then
+            echo "No Vault changes needed."
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Vault already matches the backported files; nothing to commit." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git -C .vault-tmp config user.name "github-actions[bot]"
+          git -C .vault-tmp config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git -C .vault-tmp add -A
+          git -C .vault-tmp commit -m "chore(backport): sync from page (${PAGE_SHORT_SHA})"
+
+          if git -C .vault-tmp pull --rebase origin main && git -C .vault-tmp push origin main; then
+            echo "Successfully pushed backport commit to Yubaozhi/xjtlu-handbook main."
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Pushed directly to \`Yubaozhi/xjtlu-handbook\` (\`main\`)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "Direct push conflicted; falling back to Pull Request on Yubaozhi/xjtlu-handbook."
+          git -C .vault-tmp rebase --abort || true
+          BRANCH_NAME="backport/page-${PAGE_SHORT_SHA}"
+          git -C .vault-tmp checkout -B "$BRANCH_NAME"
+          git -C .vault-tmp push --force-with-lease origin "$BRANCH_NAME"
+
+          {
+            echo "Automated incremental backport from \`Yubaozhi/xjtlu-handbook-page\` (\`${PAGE_SHORT_SHA}\`: ${PAGE_SUBJECT})."
+            echo ""
+            cat /tmp/backport-report.md
+            echo ""
+            echo "---"
+            echo "Direct push to \`main\` encountered a conflict, so this PR was opened for manual review."
+          } > /tmp/vault-pr-body.md
+
+          gh pr create \
+            --repo Yubaozhi/xjtlu-handbook \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "chore(backport): sync from page (${PAGE_SHORT_SHA})" \
+            --body-file /tmp/vault-pr-body.md

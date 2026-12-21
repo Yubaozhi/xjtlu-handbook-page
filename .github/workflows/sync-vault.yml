@@ -39,7 +39,7 @@ jobs:
           repository: Yubaozhi/xjtlu-handbook
           ref: ${{ inputs.vault_ref || 'main' }}
           path: .vault-tmp
-          token: ${{ secrets.VAULT_READ_TOKEN || github.token }}
+          token: ${{ secrets.VAULT_READ_TOKEN || secrets.VAULT_WRITE_TOKEN || github.token }}
         env:
           GIT_DEFAULT_HASH: sha256
 

@@ -46,9 +46,41 @@ function parseFrontmatterMeta(filePath: string): { title?: string; order: number
     }
 
     if (!title) {
-      const headingMatch = body.match(/^#\s+(.+?)\s*$/m)
-      if (headingMatch) {
-        title = headingMatch[1].trim() || undefined
+      const h1Titles: string[] = []
+      let inFence = false
+      let fenceChar = ''
+      let fenceLen = 0
+
+      for (const line of body.split(/\r?\n/)) {
+        const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/)
+        if (fenceMatch) {
+          const marker = fenceMatch[1]
+          if (!inFence) {
+            inFence = true
+            fenceChar = marker[0]
+            fenceLen = marker.length
+          } else if (
+            marker[0] === fenceChar &&
+            marker.length >= fenceLen &&
+            /^\s*(`{3,}|~{3,})\s*$/.test(line)
+          ) {
+            inFence = false
+            fenceChar = ''
+            fenceLen = 0
+          }
+          continue
+        }
+        if (inFence) continue
+
+        const headingMatch = line.match(/^#\s+(.+?)\s*#*\s*$/)
+        if (headingMatch) {
+          const text = headingMatch[1].trim()
+          if (text) h1Titles.push(text)
+        }
+      }
+
+      if (h1Titles.length === 1) {
+        title = h1Titles[0]
       }
     }
 

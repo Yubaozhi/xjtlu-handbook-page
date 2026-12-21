@@ -16,6 +16,27 @@ export default defineConfig({
       md.use(redlinkPlugin, { docsDir })
     }
   },
+  vite: {
+    plugins: [
+      {
+        name: 'auto-sidebar-reload',
+        configureServer(server) {
+          let timer: ReturnType<typeof setTimeout> | undefined
+          const onChange = (file: string) => {
+            if (!file.endsWith('.md')) return
+            if (!file.startsWith(docsDir)) return
+            if (file.includes(`${path.sep}.vitepress${path.sep}`)) return
+            clearTimeout(timer)
+            timer = setTimeout(() => {
+              server.restart()
+            }, 150)
+          }
+          server.watcher.on('add', onChange)
+          server.watcher.on('unlink', onChange)
+        }
+      }
+    ]
+  },
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
@@ -23,6 +44,11 @@ export default defineConfig({
       { text: '目录', link: '/catalog' }
     ],
     sidebar: generateSidebar(docsDir),
+
+    outline: {
+      level: [1, 3],
+      label: '本页目录'
+    },
 
     search: {
       provider: 'local'
