@@ -1,0 +1,125 @@
+name: Sync from Obsidian Vault
+
+on:
+  workflow_dispatch:
+    inputs:
+      vault_ref:
+        description: 'Vault branch, tag, or commit SHA to sync from'
+        required: false
+        default: 'main'
+        type: string
+      dry_run:
+        description: 'Preview changes and run build check without creating a PR'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-vault
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout site repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Checkout Obsidian Vault repository
+        uses: actions/checkout@v7
+        with:
+          repository: Yubaozhi/xjtlu-handbook
+          ref: ${{ inputs.vault_ref || 'main' }}
+          path: .vault-tmp
+          token: ${{ secrets.VAULT_READ_TOKEN || github.token }}
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Read Vault commit metadata
+        id: vault_meta
+        run: |
+          SHORT_SHA=$(git -C .vault-tmp rev-parse --short HEAD)
+          SUBJECT=$(git -C .vault-tmp log -1 --pretty=%s)
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "subject=${SUBJECT}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync Vault content into docs/
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/sync-vault.mjs --source .vault-tmp --target docs --dry-run --summary /tmp/sync-report.md
+          else
+            node scripts/sync-vault.mjs --source .vault-tmp --target docs --summary /tmp/sync-report.md
+          fi
+          cat /tmp/sync-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary Vault checkout
+        run: rm -rf .vault-tmp
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build with VitePress (smoke test)
+        run: npm run docs:build
+
+      - name: Create or update Pull Request
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_DEFAULT_HASH: sha256
+          VAULT_SHORT_SHA: ${{ steps.vault_meta.outputs.short_sha }}
+          VAULT_SUBJECT: ${{ steps.vault_meta.outputs.subject }}
+          VAULT_REF: ${{ inputs.vault_ref || 'main' }}
+        run: |
+          if [ -z "$(git status --porcelain docs)" ]; then
+            echo "No content changes to publish."
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "> No content changes detected in \`docs/\`; skipped PR creation." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B sync/vault
+          git add -A docs
+          git commit -m "chore(content): sync from vault (${VAULT_SHORT_SHA})"
+          git push --force-with-lease origin sync/vault
+
+          {
+            echo "Automated content sync from \`Yubaozhi/xjtlu-handbook\` (\`${VAULT_REF}\` @ \`${VAULT_SHORT_SHA}\`: ${VAULT_SUBJECT})."
+            echo ""
+            cat /tmp/sync-report.md
+            echo ""
+            echo "---"
+            echo "Merging this PR into \`main\` will trigger deployment to https://xjtlu-handbook.yuz.lat."
+          } > /tmp/pr-body.md
+
+          EXISTING_PR=$(gh pr list --head sync/vault --state open --json number --jq '.[0].number')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" \
+              --title "chore(content): sync from vault (${VAULT_SHORT_SHA})" \
+              --body-file /tmp/pr-body.md
+            echo "Updated existing PR #${EXISTING_PR}"
+          else
+            gh pr create \
+              --base main \
+              --head sync/vault \
+              --title "chore(content): sync from vault (${VAULT_SHORT_SHA})" \
+              --body-file /tmp/pr-body.md
+          fi

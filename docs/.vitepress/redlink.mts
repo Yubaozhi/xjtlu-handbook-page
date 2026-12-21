@@ -6,17 +6,15 @@ const IGNORED_DIRS = new Set(['.vitepress', 'public', 'node_modules', '.git', '.
 const PAGE_EXT_RE = /\.(md|html?)$/i
 const HAS_EXT_RE = /\/[^/]+\.[a-z0-9]{1,8}$/i
 
-function isDraftMarkdown(filePath: string): boolean {
+function isUnpublishedMarkdown(filePath: string): boolean {
   try {
     const content = fs.readFileSync(filePath, 'utf-8')
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
-    if (!match) return false
+    if (!match) return true
     const frontmatter = match[1]
-    if (/^\s*draft\s*:\s*true\s*$/m.test(frontmatter)) return true
-    if (/^\s*publish\s*:\s*false\s*$/m.test(frontmatter)) return true
-    return false
+    return !/^\s*draft\s*:\s*["']?false["']?\s*$/im.test(frontmatter)
   } catch {
-    return false
+    return true
   }
 }
 
@@ -46,7 +44,7 @@ function normalizeRoute(routePath: string): string {
 
 export function getDraftExcludes(docsDir: string): string[] {
   const mdFiles = walkMarkdownFiles(docsDir)
-  return mdFiles.filter((rel) => isDraftMarkdown(path.join(docsDir, rel)))
+  return mdFiles.filter((rel) => isUnpublishedMarkdown(path.join(docsDir, rel)))
 }
 
 export function getPublishedRoutes(docsDir: string): Set<string> {
@@ -54,7 +52,7 @@ export function getPublishedRoutes(docsDir: string): Set<string> {
   const mdFiles = walkMarkdownFiles(docsDir)
 
   for (const rel of mdFiles) {
-    if (isDraftMarkdown(path.join(docsDir, rel))) continue
+    if (isUnpublishedMarkdown(path.join(docsDir, rel))) continue
     const normalized = normalizeRoute('/' + rel)
     routes.add(normalized)
     if (normalized === '/index') {
