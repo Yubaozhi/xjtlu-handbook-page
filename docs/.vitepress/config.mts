@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
-import { getDraftExcludes, redlinkPlugin } from './redlink.mts'
+import { redlinkPlugin } from './redlink.mts'
 import { generateSidebar } from './sidebar.mts'
 
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -11,7 +11,6 @@ export default defineConfig({
   title: "XJTLU-handbook",
   description: "A handbook for XJTLUers by two XJTLU students.",
   ignoreDeadLinks: true,
-  srcExclude: getDraftExcludes(docsDir),
   markdown: {
     config(md) {
       md.use(redlinkPlugin, { docsDir })

@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { DefaultTheme } from 'vitepress'
-import { isUnpublishedMarkdown } from './redlink.mts'
 
 const IGNORED_DIRS = new Set([
   '.vitepress',
@@ -88,8 +87,7 @@ function scanDirectory(docsDir: string, currentDir: string, isRoot: boolean): De
       const indexFile = path.join(fullPath, 'index.md')
       const hasPublishedIndex =
         fs.existsSync(indexFile) &&
-        fs.statSync(indexFile).isFile() &&
-        !isUnpublishedMarkdown(indexFile)
+        fs.statSync(indexFile).isFile()
 
       const childItems = scanDirectory(docsDir, fullPath, false)
 
@@ -118,7 +116,6 @@ function scanDirectory(docsDir: string, currentDir: string, isRoot: boolean): De
 
     if (entry.isFile() && entry.name.endsWith('.md')) {
       if (entry.name.toLowerCase() === 'index.md') continue
-      if (isUnpublishedMarkdown(fullPath)) continue
 
       const fallbackTitle = entry.name.slice(0, -3)
       const meta = parseFrontmatterMeta(fullPath)
